@@ -1,0 +1,78 @@
+version: 2
+
+models:
+  - name: stg_app_speech__learners
+    description: "1:1 staged synthetic learner profiles."
+    columns:
+      - name: learner_id
+        description: "Primary key uniquely identifying a learner."
+        data_tests:
+          - unique
+          - not_null
+      - name: native_language_code
+        description: "Learner's native language (ISO 639-3)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["eng", "swe", "jpn"]
+      - name: target_language_code
+        description: "Language the learner is actively practicing (ISO 639-3)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["eng", "swe", "jpn"]
+      - name: proficiency_tier
+        description: "Self-assessed or placement proficiency tier."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["beginner", "intermediate", "advanced"]
+      - name: signup_date
+        description: "Date when the learner registered."
+        data_tests:
+          - not_null
+
+  - name: stg_app_speech__practice_events
+    description: >
+      1:1 staged synthetic learner speech practice telemetry. Intentionally retains
+      duplicate SDK retries, invalid metrics, and orphan sentence_ids so staging stays
+      faithful to raw data; deduplication and quarantine routing happen in intermediate.
+    columns:
+      - name: event_id
+        description: "Speech practice event identifier (may repeat here due to mobile SDK retries)."
+        data_tests:
+          - not_null
+      - name: learner_id
+        description: "Learner identifier."
+        data_tests:
+          - not_null
+      - name: sentence_id
+        description: "Referenced Tatoeba sentence ID (may include orphans before quarantine)."
+        data_tests:
+          - not_null
+      - name: device_os
+        description: "Client platform that recorded the speech attempt."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ios", "android", "web"]
+      - name: audio_uri
+        description: "Simulated object-storage URI pointing to raw learner audio."
+        data_tests:
+          - not_null
+      - name: played_reference_audio
+        description: "True if learner played Tatoeba native reference audio before speaking."
+        data_tests:
+          - not_null
+      - name: attempted_at_utc
+        description: "UTC timestamp when learner recorded the attempt."
+        data_tests:
+          - not_null
+      - name: ingested_at_utc
+        description: "UTC timestamp when event arrived in the warehouse landing zone."
+        data_tests:
+          - not_null

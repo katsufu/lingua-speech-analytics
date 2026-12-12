@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: tatoeba_raw
+    description: >
+      Raw Parquet tables extracted from Tatoeba weekly open exports
+      (filtered to eng, swe, jpn) plus immutable Python text-feature enrichment.
+    schema: raw
+    meta:
+      external_location: "{{ '../data/raw' if target.name == 'dev_full' else '../data/fixtures' }}/{name}.parquet"
+    tables:
+      - name: raw_sentences
+        description: "Raw Tatoeba sentences_detailed rows filtered to eng, swe, jpn."
+      - name: raw_links
+        description: "Raw Tatoeba sentence-to-sentence translation edges within target languages."
+      - name: raw_tags
+        description: "Raw Tatoeba user-assigned sentence tags."
+      - name: raw_sentence_audio
+        description: "Raw Tatoeba native speaker reference audio metadata."
+      - name: raw_sentence_text_features
+        description: "Script-aware Python NLP features computed per sentence_id."

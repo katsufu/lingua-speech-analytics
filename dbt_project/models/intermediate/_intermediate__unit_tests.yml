@@ -1,0 +1,87 @@
+version: 2
+
+unit_tests:
+  - name: test_sentence_difficulty_tier_and_no_fanout
+    description: >
+      Verifies language-aware difficulty classification (char_count for jpn vs
+      whitespace_token_count for eng/swe) and confirms 1:N tags/audio joins do not
+      multiply sentence rows.
+    model: int_tatoeba__sentences_enriched
+    given:
+      - input: ref('stg_tatoeba__sentences')
+        rows:
+          - { sentence_id: 1, language_code: "jpn", sentence_text: "おはようございます", contributor_username: "yuki" }
+          - { sentence_id: 2, language_code: "jpn", sentence_text: "私はウプサラ大学で言語テクノロジーを研究しています。", contributor_username: "kenji" }
+          - { sentence_id: 3, language_code: "swe", sentence_text: "Var ligger närmaste tågstation i stan?", contributor_username: "erik" }
+      - input: ref('stg_tatoeba__sentence_text_features')
+        rows:
+          - { sentence_id: 1, char_count: 8, whitespace_token_count: 1, cjk_char_count: 8, latin_char_count: 0, has_nordic_diacritics: false, digit_count: 0 }
+          - { sentence_id: 2, char_count: 26, whitespace_token_count: 1, cjk_char_count: 25, latin_char_count: 0, has_nordic_diacritics: false, digit_count: 0 }
+          - { sentence_id: 3, char_count: 38, whitespace_token_count: 6, cjk_char_count: 0, latin_char_count: 31, has_nordic_diacritics: true, digit_count: 0 }
+      - input: ref('stg_tatoeba__tags')
+        rows:
+          - { sentence_id: 3, tag_name_raw: "colloquial", tag_name_normalized: "colloquial" }
+          - { sentence_id: 3, tag_name_raw: "@needs native check", tag_name_normalized: "needs native check" }
+      - input: ref('stg_tatoeba__sentence_audio')
+        rows:
+          - { sentence_id: 3, audio_id: "901", speaker_username: "sp1", audio_license: "CC0" }
+          - { sentence_id: 3, audio_id: "902", speaker_username: "sp2", audio_license: "CC-BY 2.0 FR" }
+    expect:
+      rows:
+        - { sentence_id: 1, length_difficulty_tier: "short", tag_count: 0, needs_native_check: false, reference_audio_count: 0, has_reference_audio: false, has_cc0_audio: false }
+        - { sentence_id: 2, length_difficulty_tier: "long", tag_count: 0, needs_native_check: false, reference_audio_count: 0, has_reference_audio: false, has_cc0_audio: false }
+        - { sentence_id: 3, length_difficulty_tier: "medium", tag_count: 2, needs_native_check: true, reference_audio_count: 2, has_reference_audio: true, has_cc0_audio: true }
+
+  - name: test_translation_pairs_canonical_and_symmetry
+    description: >
+      Verifies bidirectional links collapse to 1 canonical row, duplicated unidirectional
+      links are NOT misclassified as bidirectional, and self-links are dropped.
+    model: int_tatoeba__translation_pairs
+    given:
+      - input: ref('stg_tatoeba__links')
+        rows:
+          - { sentence_id: 10, translation_sentence_id: 20 }
+          - { sentence_id: 20, translation_sentence_id: 10 }
+          - { sentence_id: 11, translation_sentence_id: 21 }
+          - { sentence_id: 11, translation_sentence_id: 21 }
+          - { sentence_id: 10, translation_sentence_id: 10 }
+      - input: ref('int_tatoeba__sentences_enriched')
+        rows:
+          - { sentence_id: 10, language_code: "eng", has_reference_audio: true, needs_native_check: false, length_difficulty_tier: "short" }
+          - { sentence_id: 20, language_code: "swe", has_reference_audio: true, needs_native_check: false, length_difficulty_tier: "short" }
+          - { sentence_id: 11, language_code: "jpn", has_reference_audio: false, needs_native_check: true, length_difficulty_tier: "medium" }
+          - { sentence_id: 21, language_code: "swe", has_reference_audio: true, needs_native_check: false, length_difficulty_tier: "medium" }
+    expect:
+      rows:
+        - { translation_pair_key: "10-20", language_pair: "eng-swe", is_bidirectional: true, both_have_reference_audio: true, either_needs_native_check: false }
+        - { translation_pair_key: "11-21", language_pair: "jpn-swe", is_bidirectional: false, both_have_reference_audio: false, either_needs_native_check: true }
+
+  - name: test_speech_events_deduplication_and_quarantine_reasons
+    description: >
+      Verifies latest-ingested deduplication, late-arrival classification (>= 12h),
+      and deterministic quarantine_reason assignment for invalid duration and orphan sentences.
+    model: int_app_speech__events_validated
+    given:
+      - input: ref('stg_app_speech__practice_events')
+        rows:
+          # Duplicate retry: newer ingested_at_utc (score 0.85) must win over older (0.80)
+          - { event_id: "evt_dup", learner_id: "lrn_1", sentence_id: 101, device_os: "ios", audio_uri: "s3://b/1.wav", audio_duration_ms: 2100, pronunciation_score: 0.80, wer_or_cer: 0.15, played_reference_audio: true, attempted_at_utc: "2026-11-10 10:00:00", ingested_at_utc: "2026-11-10 10:01:00" }
+          - { event_id: "evt_dup", learner_id: "lrn_1", sentence_id: 101, device_os: "ios", audio_uri: "s3://b/1.wav", audio_duration_ms: 2100, pronunciation_score: 0.85, wer_or_cer: 0.12, played_reference_audio: true, attempted_at_utc: "2026-11-10 10:00:00", ingested_at_utc: "2026-11-10 10:02:00" }
+          # Valid late-arriving event (24h delay)
+          - { event_id: "evt_late", learner_id: "lrn_1", sentence_id: 101, device_os: "android", audio_uri: "s3://b/2.wav", audio_duration_ms: 3000, pronunciation_score: 0.75, wer_or_cer: 0.20, played_reference_audio: false, attempted_at_utc: "2026-11-08 09:00:00", ingested_at_utc: "2026-11-09 09:00:00" }
+          # Invalid zero-duration recording
+          - { event_id: "evt_zero", learner_id: "lrn_1", sentence_id: 101, device_os: "web", audio_uri: "s3://b/3.wav", audio_duration_ms: 0, pronunciation_score: 0.70, wer_or_cer: 0.25, played_reference_audio: false, attempted_at_utc: "2026-11-10 11:00:00", ingested_at_utc: "2026-11-10 11:01:00" }
+          # Orphan sentence_id
+          - { event_id: "evt_orphan", learner_id: "lrn_1", sentence_id: 999999, device_os: "ios", audio_uri: "s3://b/4.wav", audio_duration_ms: 2500, pronunciation_score: 0.90, wer_or_cer: 0.05, played_reference_audio: false, attempted_at_utc: "2026-11-10 12:00:00", ingested_at_utc: "2026-11-10 12:01:00" }
+      - input: ref('stg_app_speech__learners')
+        rows:
+          - { learner_id: "lrn_1", native_language_code: "jpn", target_language_code: "swe", proficiency_tier: "intermediate", signup_date: "2026-01-01" }
+      - input: ref('int_tatoeba__sentences_enriched')
+        rows:
+          - { sentence_id: 101, language_code: "swe", has_reference_audio: true, needs_native_check: false, length_difficulty_tier: "short", has_nordic_diacritics: true }
+    expect:
+      rows:
+        - { event_id: "evt_dup", pronunciation_score: 0.85, is_late_arrival: false, is_valid_event: true, quarantine_reason: null }
+        - { event_id: "evt_late", pronunciation_score: 0.75, is_late_arrival: true, is_valid_event: true, quarantine_reason: null }
+        - { event_id: "evt_zero", pronunciation_score: 0.70, is_late_arrival: false, is_valid_event: false, quarantine_reason: "invalid_audio_duration" }
+        - { event_id: "evt_orphan", pronunciation_score: 0.90, is_late_arrival: false, is_valid_event: false, quarantine_reason: "orphan_sentence_id" }

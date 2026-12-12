@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: int_tatoeba__sentences_enriched
+    description: >
+      Grain: 1 row per sentence_id. Joins immutable Tatoeba sentences with Python NLP
+      text features, pre-aggregated tags, and pre-aggregated reference audio metadata
+      without row fan-out, and assigns a language-aware length difficulty tier.
+    columns:
+      - name: sentence_id
+        description: "Primary key; unique test here guarantees zero fan-out from 1:N tags/audio joins."
+        data_tests:
+          - unique
+          - not_null
+      - name: language_code
+        description: "ISO 639-3 language code."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["eng", "swe", "jpn"]
+      - name: length_difficulty_tier
+        description: "Language-aware difficulty bucket (char_count for jpn; token count for eng/swe)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["short", "medium", "long"]
+      - name: needs_native_check
+        description: "True when sentence carries a normalized 'needs native check' quality warning tag."
+        data_tests:
+          - not_null
+      - name: has_reference_audio
+        description: "True when at least one native reference recording exists in Tatoeba."
+        data_tests:
+          - not_null
+
+  - name: int_tatoeba__translation_pairs
+    description: >
+      Grain: 1 row per canonical undirected cross-language pair (sentence_id_a < sentence_id_b).
+      Prevents double-counting reciprocal Tatoeba links while recording link symmetry.
+    columns:
+      - name: translation_pair_key
+        description: "Surrogate primary key ('<sentence_id_a>-<sentence_id_b>')."
+        data_tests:
+          - unique
+          - not_null
+      - name: sentence_id_a
+        description: "Lower sentence_id of the canonical pair."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_tatoeba__sentences_enriched')
+                field: sentence_id
+      - name: sentence_id_b
+        description: "Higher sentence_id of the canonical pair."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_tatoeba__sentences_enriched')
+                field: sentence_id
+      - name: language_pair
+        description: "Alphabetically sorted undirected language pair."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["eng-jpn", "eng-swe", "jpn-swe"]
+      - name: is_bidirectional
+        description: "True when both a->b and b->a directed links exist in Tatoeba."
+        data_tests:
+          - not_null
+
+  - name: int_app_speech__events_validated
+    description: >
+      Grain: 1 row per deduplicated event_id. Deduplicates retried SDK events by keeping
+      the latest ingested_at_utc and evaluates 5 explicit data quality checks to assign
+      is_valid_event and quarantine_reason.
+    columns:
+      - name: event_id
+        description: "Deduplicated event primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: is_valid_event
+        description: "True only when all 5 referential and metric-bound checks pass."
+        data_tests:
+          - not_null
+      - name: is_late_arrival
+        description: "True when ingestion lag is at least 12 hours (720 minutes)."
+        data_tests:
+          - not_null

@@ -1,0 +1,36 @@
+[sqlfluff]
+dialect = duckdb
+templater = dbt
+max_line_length = 100
+indent_unit = space
+# Exclude AM04 (final `select * from final` follows dbt Labs style guide)
+# and ST06 (logical domain grouping of columns over strict wildcard/calc ordering).
+exclude_rules = AM04, ST06
+
+[sqlfluff:indentation]
+tab_space_size = 4
+implicit_indents = allow
+
+[sqlfluff:templater:dbt]
+project_dir = ./
+profiles_dir = ./
+target = ci
+
+[sqlfluff:layout:type:comma]
+spacing_before = touch
+line_position = trailing
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

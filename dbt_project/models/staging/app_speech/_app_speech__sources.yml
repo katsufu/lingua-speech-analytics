@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: app_speech_raw
+    description: >
+      Simulated language-learning app telemetry referencing Tatoeba sentences.
+      Clearly separated from Tatoeba open data for transparency and lineage clarity.
+    schema: raw
+    meta:
+      external_location: "{{ '../data/raw' if target.name == 'dev_full' else '../data/fixtures' }}/{name}.parquet"
+    tables:
+      - name: raw_learners
+        description: "Synthetic learner profiles (native_lang, target_lang, proficiency_tier)."
+      - name: raw_speech_practice_events
+        description: "Synthetic learner speech practice events with ASR metrics and intentional anomalies."

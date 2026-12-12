@@ -1,0 +1,86 @@
+name: CI — Python & dbt Quality Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-checks:
+    name: Python Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install project and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint Python with Ruff
+        run: ruff check .
+
+      - name: Run Python unit tests
+        run: pytest -v
+
+      - name: Verify deterministic fixture generation
+        run: python -m ingestion.run_ingestion --mode fixtures
+
+  dbt-checks:
+    name: dbt Build, Incremental Idempotency, SQLFluff & Docs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install project and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Verify dbt profile and connection (ci target)
+        working-directory: dbt_project
+        run: dbt debug --target ci
+
+      - name: Run full dbt build (seed + unit tests + models + data tests)
+        working-directory: dbt_project
+        run: dbt build --target ci
+
+      - name: Verify incremental model 2nd run and idempotency
+        working-directory: dbt_project
+        run: |
+          dbt build --target dev_fixtures
+          dbt run --target dev_fixtures --select fct_speech_practice_events
+          dbt test --target dev_fixtures --select fct_speech_practice_events assert_speech_events_row_conservation
+
+      - name: Lint dbt SQL with SQLFluff
+        working-directory: dbt_project
+        run: sqlfluff lint models tests
+
+      - name: Generate dbt documentation catalog
+        working-directory: dbt_project
+        run: dbt docs generate --target ci
+
+      - name: Upload dbt docs artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: |
+            dbt_project/target/manifest.json
+            dbt_project/target/catalog.json
+            dbt_project/target/index.html
+          retention-days: 7

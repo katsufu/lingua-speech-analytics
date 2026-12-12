@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Environment & secrets (never commit credentials)
+# dbt_project/profiles.yml IS tracked because it contains only local DuckDB paths
+# and env_var() placeholders for Snowflake (zero hardcoded secrets).
+.env
+.env.*
+profiles.local.yml
+
+# Raw downloaded data & local DuckDB artifacts
+# (CI fixtures under data/fixtures/ ARE intentionally tracked in Git)
+data/raw/
+data/downloads/
+*.duckdb
+*.duckdb.wal
+
+# dbt build artifacts & installed packages
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+.user.yml
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

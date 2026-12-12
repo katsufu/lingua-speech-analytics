@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lingua-speech-analytics"
+version = "0.1.0"
+description = "Multilingual corpus and learner speech practice analytics pipeline built with Python, DuckDB, and dbt."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "dbt-core>=1.9,<2.0",
+    "dbt-duckdb>=1.9",
+    "duckdb>=1.0",
+    "pyarrow>=17.0",
+    "requests>=2.32",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "sqlfluff>=3.0",
+    "sqlfluff-templater-dbt>=3.0",
+]
+snowflake = [
+    "dbt-snowflake>=1.9,<2.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["ingestion*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

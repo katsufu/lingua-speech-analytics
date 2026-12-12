@@ -1,0 +1,123 @@
+version: 2
+
+models:
+  - name: stg_tatoeba__sentences
+    description: "1:1 staged Tatoeba sentences filtered to eng, swe, and jpn with safe timestamp parsing."
+    columns:
+      - name: sentence_id
+        description: "Primary key uniquely identifying a Tatoeba sentence."
+        data_tests:
+          - unique
+          - not_null
+      - name: language_code
+        description: "Normalized ISO 639-3 language code."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["eng", "swe", "jpn"]
+      - name: sentence_text
+        description: "Trimmed sentence text."
+        data_tests:
+          - not_null
+      - name: contributor_username
+        description: "Tatoeba contributor username (nullable when anonymous or deleted)."
+      - name: created_at_utc
+        description: "UTC creation timestamp (NULL for legacy '0000-00-00 00:00:00' rows)."
+      - name: updated_at_utc
+        description: "UTC last-modified timestamp (nullable)."
+
+  - name: stg_tatoeba__links
+    description: "1:1 staged directed translation links between in-scope Tatoeba sentences."
+    columns:
+      - name: sentence_id
+        description: "Source sentence ID of the directed link."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tatoeba__sentences')
+                field: sentence_id
+      - name: translation_sentence_id
+        description: "Target translation sentence ID of the directed link."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tatoeba__sentences')
+                field: sentence_id
+
+  - name: stg_tatoeba__tags
+    description: "1:1 staged Tatoeba sentence tags with normalized tag names (strips '@' prefix and lowercases)."
+    columns:
+      - name: sentence_id
+        description: "Foreign key to stg_tatoeba__sentences."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tatoeba__sentences')
+                field: sentence_id
+      - name: tag_name_raw
+        description: "Original trimmed tag label."
+        data_tests:
+          - not_null
+      - name: tag_name_normalized
+        description: "Lowercased tag label with '@' prefixes removed for consistent rule matching."
+        data_tests:
+          - not_null
+
+  - name: stg_tatoeba__sentence_audio
+    description: "1:1 staged Tatoeba native speaker reference audio metadata."
+    columns:
+      - name: sentence_id
+        description: "Foreign key to stg_tatoeba__sentences."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tatoeba__sentences')
+                field: sentence_id
+      - name: audio_id
+        description: "Tatoeba audio recording identifier."
+      - name: speaker_username
+        description: "Contributor who recorded the reference audio."
+      - name: audio_license
+        description: "License assigned to the recording (e.g., CC0, CC-BY 2.0 FR)."
+
+  - name: stg_tatoeba__sentence_text_features
+    description: "1:1 staged script-aware text features computed by Python ingestion."
+    columns:
+      - name: sentence_id
+        description: "Primary key matching stg_tatoeba__sentences 1:1."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tatoeba__sentences')
+                field: sentence_id
+      - name: char_count
+        description: "Character length of trimmed sentence text."
+        data_tests:
+          - not_null
+      - name: whitespace_token_count
+        description: "Whitespace-delimited token count (meaningful for eng/swe, not jpn)."
+        data_tests:
+          - not_null
+      - name: cjk_char_count
+        description: "Count of Hiragana, Katakana, and CJK Unified Ideograph characters."
+        data_tests:
+          - not_null
+      - name: latin_char_count
+        description: "Count of ASCII and Latin-Extended letter characters."
+        data_tests:
+          - not_null
+      - name: has_nordic_diacritics
+        description: "True when text contains Nordic diacritics such as å, ä, ö, æ, or ø."
+        data_tests:
+          - not_null
+      - name: digit_count
+        description: "Count of numeric digit characters."
+        data_tests:
+          - not_null

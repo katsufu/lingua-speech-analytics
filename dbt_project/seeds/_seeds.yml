@@ -1,0 +1,25 @@
+version: 2
+
+seeds:
+  - name: language_metadata
+    description: >
+      Version-controlled ISO 639-3 reference lookup table for in-scope languages
+      (eng, swe, jpn), documenting script family and tokenization characteristics.
+    columns:
+      - name: language_code
+        description: "ISO 639-3 primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: language_name_en
+        description: "English display name for BI dashboards."
+        data_tests:
+          - not_null
+      - name: writing_system
+        description: "Primary script classification."
+        data_tests:
+          - not_null
+      - name: is_space_delimited
+        description: "True if words are delimited by spaces (explains length_difficulty_tier rule)."
+        data_tests:
+          - not_null

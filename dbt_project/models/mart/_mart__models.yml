@@ -1,0 +1,158 @@
+version: 2
+
+models:
+  - name: dim_sentences
+    description: >
+      Grain: 1 row per sentence_id. Content operations dimension table enriching
+      Tatoeba sentences with script features, reference audio availability, translation
+      counts, orphan status, and curriculum readiness.
+    columns:
+      - name: sentence_id
+        description: "Primary key uniquely identifying a sentence."
+        data_tests:
+          - unique
+          - not_null
+      - name: language_code
+        description: "ISO 639-3 language code."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('language_metadata')
+                field: language_code
+      - name: language_name_en
+        description: "English display name joined from the language_metadata seed."
+        data_tests:
+          - not_null
+      - name: length_difficulty_tier
+        description: "Language-aware sentence difficulty bucket."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["short", "medium", "long"]
+      - name: is_orphan_sentence
+        description: "True when sentence has zero cross-language translations in scope."
+        data_tests:
+          - not_null
+      - name: is_production_ready_content
+        description: "True when sentence has reference audio, no quality warning tag, and >= 1 translation."
+        data_tests:
+          - not_null
+
+  - name: mart_language_pair_coverage
+    description: >
+      Grain: 1 row per undirected language_pair. Tracks translation volume, bidirectional
+      link symmetry, and native reference audio coverage across eng-jpn, eng-swe, and jpn-swe.
+    columns:
+      - name: language_pair
+        description: "Primary key identifying the undirected language pair."
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["eng-jpn", "eng-swe", "jpn-swe"]
+      - name: total_translation_pairs
+        description: "Total canonical undirected translation pairs."
+        data_tests:
+          - not_null
+      - name: bidirectional_pair_rate
+        description: "Share of pairs linked in both directions."
+        data_tests:
+          - not_null
+      - name: both_audio_coverage_rate
+        description: "Share of pairs where both sides have native reference audio."
+        data_tests:
+          - not_null
+
+  - name: fct_speech_practice_events
+    description: >
+      Grain: 1 row per valid, deduplicated speech practice event_id.
+      Materialized as an incremental table with a 72-hour lookback window on ingested_at_utc
+      to capture late-arriving offline mobile telemetry idempotently.
+    columns:
+      - name: event_id
+        description: "Primary key; unique test validates incremental upsert idempotency."
+        data_tests:
+          - unique
+          - not_null
+      - name: learner_id
+        description: "Foreign key to stg_app_speech__learners."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_app_speech__learners')
+                field: learner_id
+      - name: sentence_id
+        description: "Foreign key to dim_sentences (guaranteed non-orphan after quarantine split)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sentences')
+                field: sentence_id
+      - name: audio_duration_ms
+        description: "Validated positive learner recording duration in milliseconds."
+        data_tests:
+          - not_null
+      - name: pronunciation_score
+        description: "Validated ASR pronunciation score within [0.0, 1.0]."
+        data_tests:
+          - not_null
+      - name: wer_or_cer
+        description: "Validated Word Error Rate (eng/swe) or Character Error Rate (jpn) within [0.0, 1.0]."
+        data_tests:
+          - not_null
+      - name: attempted_date_utc
+        description: "UTC calendar date of the speech attempt."
+        data_tests:
+          - not_null
+
+  - name: mart_speech_events_quarantine
+    description: >
+      Grain: 1 row per invalid, deduplicated event_id. Isolates anomalous speech events
+      (orphan sentence_ids, silent recordings, out-of-bounds ASR scores) for engineering
+      observability without contaminating BI marts.
+    columns:
+      - name: event_id
+        description: "Primary key of the quarantined event."
+        data_tests:
+          - unique
+          - not_null
+      - name: quarantine_reason
+        description: "Deterministic root-cause category explaining why the event was quarantined."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "orphan_sentence_id"
+                  - "orphan_learner_id"
+                  - "invalid_audio_duration"
+                  - "invalid_pronunciation_score"
+                  - "invalid_error_rate"
+
+  - name: mart_speech_performance_summary
+    description: >
+      Grain: 1 row per (native_language_code, target_language_code, proficiency_tier,
+      played_reference_audio). BI-ready summary quantifying learner pronunciation performance.
+    columns:
+      - name: performance_segment_key
+        description: "Surrogate primary key for the learner performance segment."
+        data_tests:
+          - unique
+          - not_null
+      - name: practice_event_count
+        description: "Number of valid speech practice events in the segment."
+        data_tests:
+          - not_null
+      - name: avg_pronunciation_score
+        description: "Mean pronunciation score in the segment."
+        data_tests:
+          - not_null
+      - name: avg_wer_or_cer
+        description: "Mean WER/CER in the segment."
+        data_tests:
+          - not_null

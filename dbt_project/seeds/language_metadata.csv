@@ -1,0 +1,4 @@
+language_code,language_name_en,language_family,writing_system,is_space_delimited,is_nordic_language
+eng,English,Germanic,Latin,true,false
+swe,Swedish,Germanic,Latin,true,true
+jpn,Japanese,Japonic,CJK_Kana,false,false
