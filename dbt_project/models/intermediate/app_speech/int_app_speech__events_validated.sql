@@ -137,7 +137,6 @@ final as (
             when not has_valid_duration then 'invalid_audio_duration'
             when not has_valid_pronunciation_score then 'invalid_pronunciation_score'
             when not has_valid_error_rate then 'invalid_error_rate'
-            else null
         end as quarantine_reason
 
     from validated

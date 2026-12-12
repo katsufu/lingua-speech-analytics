@@ -1,4 +1,4 @@
--- Grain: 1 row per unique undirected cross-language translation pair (sentence_id_a < sentence_id_b)
+-- Grain: 1 row per canonical undirected cross-language pair (sentence_id_a < sentence_id_b)
 -- Canonicalizes bidirectional Tatoeba links into a single undirected edge while tracking
 -- whether both directions exist (is_bidirectional), preventing double-counting in pair coverage.
 
@@ -60,7 +60,8 @@ sentences as (
 enriched_pairs as (
 
     select
-        cast(p.sentence_id_a as varchar) || '-' || cast(p.sentence_id_b as varchar) as translation_pair_key,
+        cast(p.sentence_id_a as varchar)
+        || '-' || cast(p.sentence_id_b as varchar) as translation_pair_key,
         p.sentence_id_a,
         p.sentence_id_b,
         sa.language_code as language_code_a,

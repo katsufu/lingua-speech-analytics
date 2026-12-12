@@ -1,6 +1,6 @@
 -- Grain: 1 row per invalid, deduplicated event_id
--- Quarantine observability mart isolating corrupted audio recordings, out-of-bounds ASR scores,
--- and orphaned sentence references so BI metrics remain clean while DE teams can triage root causes.
+-- Quarantine mart isolating corrupted audio recordings, out-of-bounds ASR scores,
+-- and orphaned sentence references so BI metrics stay clean and engineers can triage causes.
 
 with invalid_events as (
 

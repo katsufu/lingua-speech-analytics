@@ -1,5 +1,6 @@
--- Grain: 1 row per (native_language_code, target_language_code, proficiency_tier, played_reference_audio)
--- BI-ready Analytics Engineering mart quantifying how native reference audio and proficiency
+-- Grain: 1 row per
+-- (native_language_code, target_language_code, proficiency_tier, played_reference_audio)
+-- Summary mart quantifying how native reference audio and proficiency
 -- relate to learner pronunciation scores and WER/CER across language pairs.
 
 with events as (

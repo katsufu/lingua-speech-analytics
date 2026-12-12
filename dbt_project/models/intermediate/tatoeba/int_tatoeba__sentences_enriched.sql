@@ -78,18 +78,12 @@ joined as (
         -- Business-facing difficulty proxy kept in dbt SQL (not hardcoded in Python).
         -- Uses character count for Japanese (non-space-delimited) and token count for eng/swe.
         case
-            when s.language_code = 'jpn' then
-                case
-                    when tf.char_count <= 10 then 'short'
-                    when tf.char_count <= 22 then 'medium'
-                    else 'long'
-                end
-            else
-                case
-                    when tf.whitespace_token_count <= 4 then 'short'
-                    when tf.whitespace_token_count <= 8 then 'medium'
-                    else 'long'
-                end
+            when s.language_code = 'jpn' and tf.char_count <= 10 then 'short'
+            when s.language_code = 'jpn' and tf.char_count <= 22 then 'medium'
+            when s.language_code = 'jpn' then 'long'
+            when tf.whitespace_token_count <= 4 then 'short'
+            when tf.whitespace_token_count <= 8 then 'medium'
+            else 'long'
         end as length_difficulty_tier
 
     from sentences as s

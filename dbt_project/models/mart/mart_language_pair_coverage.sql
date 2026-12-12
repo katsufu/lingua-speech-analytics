@@ -34,7 +34,7 @@ aggregated as (
                 when is_bidirectional
                     and both_have_reference_audio
                     and not either_needs_native_check
-                then 1
+                    then 1
                 else 0
             end
         ) as clean_audio_ready_pair_count
